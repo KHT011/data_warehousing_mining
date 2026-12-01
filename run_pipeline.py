@@ -1,4 +1,4 @@
-"""One entry point: run, refresh, olap, ui or isolated offline smoke."""
+"""One entry point for the warehouse, mining, UI and isolated offline smoke."""
 import argparse
 import json
 import os
@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / 'src'))
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('command', nargs='?', default='run',
-                        choices=['run', 'refresh', 'olap', 'ui', 'smoke', 'stage'])
+                        choices=['run', 'refresh', 'olap', 'ui', 'smoke', 'stage', 'mine'])
     parser.add_argument('step', nargs='?', choices=['extract', 'transform', 'load', 'validate', 'olap'])
     parser.add_argument('--live', action='store_true', help='Explicit TMDB access; network and token required')
     parser.add_argument('--tmdb-limit', default='500', help='Positive integer or all')
@@ -20,7 +20,12 @@ def main():
     parser.add_argument('--smoke', action='store_true', help='Select isolated synthetic paths')
     parser.add_argument('--run-id', help='Airflow stage identifier (internal)')
     parser.add_argument('--config', help=argparse.SUPPRESS)
+    parser.add_argument('--with-mining', action='store_true', help='Run mining after a full warehouse or smoke build')
     args = parser.parse_args()
+    if args.with_mining and args.command not in ('run','smoke'):
+        parser.error('--with-mining applies to run or smoke')
+    if args.command=='mine' and (args.live or args.resume_run):
+        parser.error('mine reads the existing warehouse; live extraction and ETL resume do not apply')
     if args.tmdb_limit != 'all' and (not args.tmdb_limit.isdigit() or int(args.tmdb_limit) < 1):
         parser.error('--tmdb-limit must be a positive integer or all')
     if args.command == 'stage' and (not args.step or not args.run_id):
@@ -40,6 +45,12 @@ def main():
         result = run(cfg, mode='incremental' if args.command == 'refresh' else 'full',
                      offline=not args.live, tmdb_limit=args.tmdb_limit,
                      resume_run=args.resume_run, analytics=args.command != 'refresh')
+        if args.with_mining:
+            from mining.pipeline import run as mine
+            result={'warehouse':result,'mining':mine(cfg)}
+    elif args.command == 'mine':
+        from mining.pipeline import run as mine
+        result=mine(cfg)
     elif args.command == 'stage':
         with writer_lock(Path(cfg['paths']['state']) / 'pipeline'):
             if cfg['synthetic'] and args.step == 'extract':

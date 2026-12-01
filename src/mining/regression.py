@@ -19,7 +19,7 @@ def run(cfg):
     candidates=[];t=time.perf_counter();budget=[]
     for depth in [4,6]:
         model=XGBRegressor(n_estimators=150,max_depth=depth,learning_rate=.05,subsample=.8,colsample_bytree=.8,objective='reg:squarederror',tree_method='hist',n_jobs=2,random_state=cfg['project']['seed'])
-        ts=time.perf_counter();model.fit(x,train.rating);score=metrics(val.rating,model.predict(v))
+        ts=time.perf_counter();model.fit(x,train.rating,eval_set=[(x,train.rating),(v,val.rating)],verbose=False);score=metrics(val.rating,model.predict(v))
         candidates.append((score['rmse'],model));budget.append({'max_depth':depth,'validation':score,'seconds':time.perf_counter()-ts})
     model=min(candidates,key=lambda r:r[0])[1];pred=model.predict(xt)
     baseline_record=read_json(Path(cfg['paths']['reports'])/'results'/'baselines.json',{})
@@ -29,6 +29,8 @@ def run(cfg):
     # The estimator's default missing-value sentinel is NaN, which is not JSON.
     parameters.pop('missing',None)
     result={'created_at':utcnow(),'synthetic':cfg['synthetic'],'sample_rows':len(frame),'train_rows':len(train),'test_rows':len(test),'training_seconds':time.perf_counter()-t,'budget':budget,'selected_parameters':parameters,'missing_value_policy':'XGBoost default NaN sentinel; omitted from JSON parameters','features':features,'test_unclipped':metrics(test.rating,pred),'test_clipped':metrics(test.rating,np.clip(pred,.5,5)),'warm_start':metrics(test.loc[warm,'rating'],pred[warm]),'cold_start':metrics(test.loc[~warm,'rating'],pred[~warm]),'uncertainty':paired_user_bootstrap(test,bp,pred,cfg['project']['seed'])}
+    result['learning_curves']=model.evals_result()
+    result['uncertainty']['comparison']='unclipped regularized bias minus unclipped XGBoost; negative favors bias'
     models=Path(cfg['paths']['models']);models.mkdir(parents=True,exist_ok=True)
     model.save_model(models/'xgboost.json')
     with (models/'imputer.pkl').open('wb') as f:pickle.dump(imputer,f)

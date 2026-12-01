@@ -22,7 +22,7 @@ def load_config(path=None, smoke=False):
             'requests_per_second': 5, 'max_attempts': 5,
             'timeout': [10, 30], 'stale_days': 7,
         },
-        # Retained for the inactive mining modules; the warehouse never imports them.
+        # Explicit bounded experiments; the warehouse never imports mining modules.
         'mining': {
             'train_fraction': .70, 'validation_fraction': .15,
             'regression_sample_limit': 1000000,

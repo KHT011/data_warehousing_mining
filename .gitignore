@@ -43,6 +43,10 @@ dist/
 !/reports/results/final-validation.json
 !/reports/results/airflow.json
 !/reports/results/ui.json
+!/reports/results/MINING.md
+!/reports/results/mining.json
+!/reports/results/mining-verification.json
+!/reports/results/mining-figures/
 /airflow/logs/
 /airflow/airflow.cfg
 /airflow/airflow.db*

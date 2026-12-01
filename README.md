@@ -1,6 +1,6 @@
 # MovieLens 20M warehouse
 
-MovieLens + TMDB → PySpark ETL → Parquet → DuckDB warehouse → OLAP queries
+MovieLens + TMDB → PySpark ETL → Parquet → DuckDB warehouse → OLAP → regression and clustering
 
 ## 0. Repository and Dataset preparation
 
@@ -60,6 +60,21 @@ docker compose exec airflow cat /opt/airflow/standalone_admin_password.txt
 Enable and trigger **movielens_pipeline**. Choose `smoke=true` for a demo or `smoke=false` for the full dataset. Keep `live=false` to run offline.
 
 The five tasks are **extract → transform → load → validate → olap**.
+
+## 5. Run data mining
+
+```sh
+docker compose exec project python run_pipeline.py mine
+```
+
+Close DuckDB UI before starting. Mining reads the warehouse without changing it. Regression uses a deterministic sample of up to one million events, split by time, and compares XGBoost with global mean, movie mean and regularized user/movie bias. Clustering uses every rating-active user, standardization, PCA and MiniBatch K-Means. The command also measures 100k/500k/1M regression scaling and replicates full-data average baselines.
+
+Read [mining results](reports/results/MINING.md) and [verification evidence](reports/results/mining-verification.json). Plots, predictions, model files, preprocessing and cluster assignments are saved in isolated run folders under `reports/mining/` and `data/processed/mining/`.
+
+```sh
+docker compose exec project python run_pipeline.py smoke --with-mining # Isolated synthetic demo
+docker compose exec project python run_pipeline.py run --with-mining   # Entire warehouse + mining flow
+```
 
 ## Useful commands
 

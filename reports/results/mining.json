@@ -1,0 +1,117 @@
+{
+  "run_id": "20261201T112945492307+0000-9da265",
+  "created_at": "2026-12-01T11:29:45.492394+00:00",
+  "synthetic": false,
+  "status": "success",
+  "output": "reports/mining/20261201T112945492307+0000-9da265",
+  "processed": "data/processed/mining/20261201T112945492307+0000-9da265",
+  "steps": {
+    "features": {
+      "status": "success",
+      "seconds": 38.71351900400009
+    },
+    "baselines": {
+      "status": "success",
+      "seconds": 8.531977077999954
+    },
+    "full_baselines": {
+      "status": "success",
+      "seconds": 20.10050104800007
+    },
+    "regression": {
+      "status": "success",
+      "seconds": 34.976915843999905
+    },
+    "clustering": {
+      "status": "success",
+      "seconds": 17.82056498399993
+    },
+    "scaling": {
+      "status": "success",
+      "seconds": 73.20041620300003
+    },
+    "report": {
+      "status": "success",
+      "seconds": 2.2272731969999313
+    }
+  },
+  "configuration": {
+    "project": {
+      "seed": 42,
+      "timezone": "UTC"
+    },
+    "paths": {
+      "raw_movielens": "data/raw",
+      "raw_tmdb": "data/raw/tmdb/snapshots",
+      "staging": "data/staging",
+      "warehouse": "warehouse/movielens.duckdb",
+      "reports": "reports/mining/20261201T112945492307+0000-9da265",
+      "state": "data/raw/tmdb/state",
+      "processed": "data/processed/mining/20261201T112945492307+0000-9da265",
+      "models": "data/processed/mining/20261201T112945492307+0000-9da265/models"
+    },
+    "spark": {
+      "master": "local[2]",
+      "shuffle_partitions": 8,
+      "driver_memory": "4g"
+    },
+    "warehouse": {
+      "threads": 2,
+      "memory_limit": "6GB"
+    },
+    "tmdb": {
+      "base_url": "https://api.themoviedb.org/3",
+      "language": "en-US",
+      "requests_per_second": 5,
+      "max_attempts": 5,
+      "timeout": [
+        10,
+        30
+      ],
+      "stale_days": 7
+    },
+    "mining": {
+      "train_fraction": 0.7,
+      "validation_fraction": 0.15,
+      "regression_sample_limit": 1000000,
+      "cluster_k_values": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        8
+      ],
+      "silhouette_sample_limit": 5000
+    },
+    "synthetic": false
+  },
+  "environment": {
+    "python": "3.11.11",
+    "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.36",
+    "cpu_count": 16,
+    "numeric_threads": 2,
+    "versions": {
+      "duckdb": "1.2.2",
+      "numpy": "1.26.4",
+      "pandas": "2.2.3",
+      "scikit-learn": "1.6.1",
+      "xgboost-cpu": "2.1.4"
+    }
+  },
+  "code_sha256": {
+    "baselines.py": "06419f4881af1bba0bd6543e7a0073847fef276f74625679e5c4f16da9dc8cc6",
+    "clustering.py": "6b8b53c8e89487aadb444478c69eb9c37ed860a09a5de447177a51fcb06d4235",
+    "features.py": "ea31031451b52fffa4c669d4c69b25660603ba61e7c6579b09d47f9bde38a302",
+    "report.py": "707d2bc6266c46b46bb786c76c20936f0d0d06b66f31708e3d4ce8c948ee79f1",
+    "pipeline.py": "77ecb081e5849443bc273cae78a0fce863c2db5aa1af4130fe70ca6bc6d40fe3",
+    "scaling.py": "af89ee6b6951b25664104e34550f2657e7808bf086a28989bc8c8148241024d2",
+    "regression.py": "73c067086b11777908b669a271c2cd67b7596f9fc007860bc9bffe507d531578",
+    "__init__.py": "dd1ea16fc88aa3a6bf45dfaf960c29e977f78a81dd4d461f769fa3b62dbd4c8f",
+    "evaluation.py": "07b21d7a900f7eb0afdfb8b67c231efb2a09ed40fde86f52e341f39b62dabe2b"
+  },
+  "warehouse_sha256_before": "1b20f22cb0c05b57827ee5e86892467cabed52027c262aeeb579177b742b443c",
+  "warehouse_sha256_after": "1b20f22cb0c05b57827ee5e86892467cabed52027c262aeeb579177b742b443c",
+  "finished_at": "2026-12-01T11:34:04.670132+00:00",
+  "seconds": 259.16728592699997
+}

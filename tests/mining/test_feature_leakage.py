@@ -36,3 +36,17 @@ def test_nullable_catalog_year_preserves_unknown_age():
     assert frame.loc[0,'release_year_missing']==1
     assert frame.loc[0,'negative_movie_age']==0
     assert frame.loc[1,'negative_movie_age']==1
+
+
+def test_future_training_labels_and_timestamp_peers_never_change_earlier_features():
+    df=rows()
+    df.loc[10:14,'timestamp']=10
+    a,m=build_features(df)
+    changed=df.copy()
+    changed.loc[changed.timestamp>=10,'rating']=.5
+    b,_=build_features(changed)
+    columns=m['features']
+    pd.testing.assert_frame_equal(a.loc[a.timestamp<=10,columns],b.loc[b.timestamp<=10,columns])
+    assert a.loc[0,'user_mean']==3.0  # Fixed neutral prior; no observed labels yet.
+    assert a.loc[0,'movie_mean']==3.0
+    assert a.loc[0,'user_count']==0

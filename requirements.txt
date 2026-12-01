@@ -7,3 +7,5 @@ PyYAML==6.0.2
 pyarrow==19.0.1
 matplotlib==3.10.1
 pytest==8.3.5
+scikit-learn==1.6.1
+xgboost-cpu==2.1.4
