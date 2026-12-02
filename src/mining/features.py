@@ -4,7 +4,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from utils.common import atomic_json, utcnow
-from etl.load import connect
 
 
 def build_features(df, train_fraction=.70, validation_fraction=.15):
@@ -18,16 +17,21 @@ def build_features(df, train_fraction=.70, validation_fraction=.15):
     if any((df.split==s).sum()==0 for s in ['train','validation','test']):
         raise ValueError('Timestamp ties leave an empty split')
     global_mean=float(train.rating.mean())
-    # Leave-one-out approximation: row's own target excluded from each training statistic,
-    # including the fallback. Not a strict earlier-event temporal feature.
+    # Timestamp groups are atomic: simultaneous ratings cannot inform each other.
+    clock=train.groupby('timestamp').rating.agg(['sum','count']).sort_index()
+    history=clock.cumsum()-clock
+    prior=(history['sum']/history['count'].replace(0,np.nan)).fillna(3.)
+    training=df.split=='train'
+    fallback=df.timestamp.map(prior).where(training,global_mean)
     for key,prefix in [('user_key','user'),('movie_key','movie')]:
         ag=train.groupby(key).rating.agg(['sum','count'])
         count=df[key].map(ag['count']).fillna(0).astype(float)
         sums=df[key].map(ag['sum']).fillna(0)
-        training=df.split=='train'
-        sums=sums-training.astype(int)*df.rating
-        count=count-training.astype(int)
-        fallback=np.where(training,(train.rating.sum()-df.rating)/max(1,len(train)-1),global_mean)
+        grouped=train.groupby([key,'timestamp']).rating.agg(['sum','count']).sort_index()
+        earlier=grouped.groupby(level=0).cumsum()-grouped
+        index=pd.MultiIndex.from_frame(df.loc[training,[key,'timestamp']])
+        sums.loc[training]=earlier['sum'].reindex(index).to_numpy()
+        count.loc[training]=earlier['count'].reindex(index).to_numpy()
         df[prefix+'_mean']=np.where(count>0,sums/count.replace(0,np.nan),fallback)
         df[prefix+'_count']=count
     dates=pd.to_datetime(df.timestamp,unit='s',utc=True)
@@ -42,11 +46,12 @@ def build_features(df, train_fraction=.70, validation_fraction=.15):
     for genre in genres:
         df['genre_'+genre]=df.genre.fillna('Unknown').map(lambda v:int(genre in v.split('|')))
     features=['user_mean','movie_mean','user_count','movie_count','rating_year','rating_month','rating_weekday','release_year','movie_age','negative_movie_age','release_year_missing']+['genre_'+g for g in genres]
-    manifest={'train_end':train_end,'validation_end':validation_end,'train_global_mean':global_mean,'features':features,'training_aggregate_policy':'leave-one-out target-excluding approximation; not strict temporal','heldout_policy':'training aggregates only; unseen keys use training global mean','excluded':['user_key as continuous feature','movie_key as continuous feature','popularity','vote_average','vote_count','tags'],'splits':{s:{'rows':int((df.split==s).sum()),'min_timestamp':int(df.loc[df.split==s,'timestamp'].min()),'max_timestamp':int(df.loc[df.split==s,'timestamp'].max())} for s in ['train','validation','test']}}
+    manifest={'train_end':train_end,'validation_end':validation_end,'train_global_mean':global_mean,'features':features,'training_aggregate_policy':'strictly earlier training timestamps; fixed 3.0 prior before any history','heldout_policy':'frozen training aggregates only; unseen keys use training global mean','excluded':['user_key as continuous feature','movie_key as continuous feature','popularity','vote_average','vote_count','tags'],'splits':{s:{'rows':int((df.split==s).sum()),'min_timestamp':int(df.loc[df.split==s,'timestamp'].min()),'max_timestamp':int(df.loc[df.split==s,'timestamp'].max())} for s in ['train','validation','test']}}
     return df,manifest
 
 
 def prepare(cfg, limit=None):
+    from etl.load import connect
     limit=int(limit or cfg['mining']['regression_sample_limit'])
     if limit<10: raise ValueError('sample limit must be >=10')
     seed=int(cfg['project']['seed'])

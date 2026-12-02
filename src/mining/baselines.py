@@ -38,6 +38,9 @@ def run(cfg):
     mean=np.full(len(test),model['mean']); bias=predict_bias(test,model)
     warm=test.user_key.isin(train.user_key)&test.movie_key.isin(train.movie_key)
     result={'created_at':utcnow(),'synthetic':cfg['synthetic'],'manifest':manifest,'training_seconds':time.perf_counter()-started,'regularization_budget':[5,10,25],'selected_regularization':model['regularization'],'global_mean':metrics(test.rating,mean),'bias_unclipped':metrics(test.rating,bias),'bias_clipped':metrics(test.rating,np.clip(bias,.5,5)),'warm_start':metrics(test.loc[warm,'rating'],bias[warm]),'cold_start':metrics(test.loc[~warm,'rating'],bias[~warm])}
+    movie_means = train.groupby('movie_key').rating.mean()
+    movie_predictions = test.movie_key.map(movie_means).fillna(model['mean'])
+    result['movie_mean'] = metrics(test.rating, movie_predictions)
     dest=Path(cfg['paths']['reports'])/'results';dest.mkdir(parents=True,exist_ok=True)
     atomic_json(dest/'baselines.json',result)
     frame=test[['rating_event_id','user_key','movie_key','rating']].copy();frame['mean_prediction']=mean;frame['bias_prediction']=bias

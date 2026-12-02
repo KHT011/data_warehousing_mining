@@ -1,6 +1,6 @@
 {
-  "run_id": "20261012T192357135856Z",
-  "started_at": "2026-10-12T19:23:58.127855+00:00",
+  "run_id": "20261201T152439141814Z",
+  "started_at": "2026-12-01T15:24:39.855135+00:00",
   "warehouse": "warehouse/movielens.duckdb",
   "source_runs": [
     {
@@ -40,24 +40,24 @@
     "last_rating": "2015-03-31 06:40:02"
   },
   "data_scope": "all published MovieLens rating events; no event sample",
-  "python": "3.11.11",
-  "platform": "Linux-6.12.76-linuxkit-aarch64-with-glibc2.36",
+  "python": "3.14.3",
+  "platform": "macOS-26.5.1-arm64-arm-64bit-Mach-O",
   "packages": {
     "duckdb": "1.4.4",
-    "numpy": "1.26.4",
-    "pandas": "2.2.3",
-    "scikit-learn": "1.6.1",
+    "numpy": "2.4.4",
+    "pandas": "3.0.2",
+    "scikit-learn": "1.8.0",
     "scipy": "1.17.1",
-    "matplotlib": "3.10.1",
+    "matplotlib": "3.10.8",
     "nbformat": "5.10.4",
-    "nbclient": "0.10.2",
-    "ipykernel": "6.29.5"
+    "nbclient": "0.10.4",
+    "ipykernel": "7.2.0"
   },
   "seed": 42,
   "sql_threads": 1,
   "sql_memory_limit": "2GB",
   "source_code_sha256": "c1f010f0faadb0c957770026536dde5a96ae8a161f9245c894c9eb85d0867477",
-  "finished_at": "2026-10-12T19:24:08.329689+00:00",
+  "finished_at": "2026-12-01T15:24:48.981464+00:00",
   "status": "success",
   "warehouse_signature_unchanged": true,
   "eda": {
@@ -81,7 +81,7 @@
       "0.9": 1305.7000000000007,
       "0.99": 14388.689999999995
     },
-    "seconds": 2.101360710003064,
+    "seconds": 1.692160332982894,
     "genre_grain": "fractional allocation of each rating across its MovieLens genres; total equals ratings"
   },
   "clustering": null,
@@ -179,12 +179,12 @@
     "features": "only training-period global or per-movie mean; identifiers are group keys, not numeric predictors",
     "cold_movie_policy": "unseen movies fall back to the training global mean",
     "excluded": "TMDb current popularity/votes, tags/genome, and H2 full-history summaries",
-    "seconds": 2.5060622099990724,
+    "seconds": 2.293009000015445,
     "limitation": "Train-only baselines do not demonstrate H3 feature-model improvement; predictive features/model fitting remain future work."
   },
-  "elapsed_seconds": 11.193855672005157,
-  "results_directory": "reports/results/mining_preliminary/20261012T192357135856Z",
-  "derived_data_directory": "data/processed/mining_preliminary/20261012T192357135856Z",
+  "elapsed_seconds": 9.839648708002642,
+  "results_directory": "reports/results/mining_preliminary/20261201T152439141814Z",
+  "derived_data_directory": "data/processed/mining_preliminary/20261201T152439141814Z",
   "scope": "EDA, prepared user descriptors and chronological rating baselines; clustering deferred",
   "prepared_features": {
     "users": 138493,
