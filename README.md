@@ -26,21 +26,16 @@ Docker automatically extracts the six CSVs from `ml-20m.zip` into `data/raw/` at
 ```sh
 docker compose build
 docker compose up -d
-docker compose exec project python run_pipeline.py smoke
 ```
 
+Open [localhost:8501](http://localhost:8501) and run **Smoke demo** to check the setup.
 The smoke run uses synthetic MovieLens and cached synthetic TMDB data. It needs no API token and does not change the full warehouse. Dependencies are installed inside Docker; the initial build needs internet access.
 
 ## 2. Build the full warehouse
 
-### Optional browser control panel
+### Browser control panel
 
-After preparing Docker and the dataset above, you can run the core commands
-from a local Streamlit page instead of typing each command:
-
-```sh
-docker compose -f compose.yaml -f compose.ui.yaml up -d --build project
-```
+The control panel starts with the project through `docker compose up -d`.
 
 Open [localhost:8501](http://localhost:8501). Choose **Smoke demo**, **Full build**,
 **Refresh**, **OLAP**, or **Mining**, then click **Run**. Smoke demo is the default
@@ -59,18 +54,18 @@ The panel does not start or stop DuckDB UI.
 To stop the panel:
 
 ```sh
-docker compose -f compose.yaml -f compose.ui.yaml stop project
+docker compose stop project
 ```
 
-To return to the ordinary command-line container:
+To start it again:
 
 ```sh
-docker compose up -d --build project
+docker compose start project
 ```
 
-The panel is optional and published only on localhost. Its separate image adds
-Streamlit; the normal image and Airflow do not require it. Existing command-line
-commands below still work in the panel container.
+The panel is published only on localhost. Streamlit is included in the main
+requirements and project image. Existing command-line commands below still work
+in the same container.
 
 ### Command-line build
 

@@ -1,8 +1,7 @@
 from pathlib import Path
 
 import pytest
-
-AppTest = pytest.importorskip('streamlit.testing.v1', reason='optional UI dependencies are not installed').AppTest
+from streamlit.testing.v1 import AppTest
 
 from control_panel.runner import RunSnapshot
 

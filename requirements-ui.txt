@@ -1,2 +1,0 @@
-# Optional control panel; core requirements remain independent.
-streamlit==1.52.2
