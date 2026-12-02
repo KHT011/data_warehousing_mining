@@ -26,7 +26,7 @@ PROTOCOL={'version':2,'inference':'exploratory revision; previous test results w
 
 def archive_published(reports,identifier):
     reports=Path(reports);source=reports/'results';target=reports/'history'/('mining-before-'+identifier)
-    for name in ['MINING.md','mining.json','mining-verification.json','mining-tests.log','mining-full.log','mining-figures']:
+    for name in ['mining.json','mining-verification.json','mining-tests.log','mining-full.log','mining-figures']:
         old=source/name
         if not old.exists():continue
         destination=target/name
@@ -85,8 +85,6 @@ def run(cfg):
             figure_target.mkdir(parents=True,exist_ok=True)
             for figure in (output/'figures').glob('*.png'):
                 shutil.copy2(figure,figure_target/figure.name)
-            text=(output/'results/MINING.md').read_text(encoding='utf-8')
-            (published/'MINING.md').write_text(text.replace('../figures/','mining-figures/'),encoding='utf-8')
             atomic_json(published/'mining-verification.json',{'created_at':utcnow(),'run_id':identifier,
                 'pipeline_status':'success','warehouse_sha256_unchanged':True,
                 'acceptance_tests':'not run by mine; see separately recorded test evidence',

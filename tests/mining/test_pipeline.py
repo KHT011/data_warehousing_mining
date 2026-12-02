@@ -22,9 +22,11 @@ def test_mining_runs_in_isolation_and_records_real_artifacts(cfg):
     output=Path(result['output'])
     manifest=json.loads((output/'results/feature_manifest.json').read_text())
     assert manifest['source_ratings']==300
-    assert (output/'results/MINING.md').is_file()
-    assert (output/'figures/regression.png').is_file()
-    assert (output/'figures/clustering.png').is_file()
+    assert not list(Path(cfg['paths']['reports']).rglob('*.md'))
+    for name in ['regression.png','clustering.png','scaling.png']:
+        assert (output/'figures'/name).is_file()
+        assert (Path(cfg['paths']['reports'])/'results/mining-figures'/name).is_file()
+    assert (output/'results/model_comparison.csv').is_file()
     assert (Path(result['processed'])/'regression/features.parquet').is_file()
     assert checksum(cfg['paths']['warehouse'])==before
 

@@ -71,6 +71,6 @@ def test_published_evidence_archived_before_replacement(tmp_path):
     (old/'mining-verification.json').write_text('{"previous":true}')
     (old/'mining-figures/clustering.png').write_bytes(b'old plot')
     saved=archive_published(root,'new-run')
-    assert (saved/'MINING.md').read_text()=='previous report'
+    assert not (saved/'MINING.md').exists()
     assert (saved/'mining-figures/clustering.png').read_bytes()==b'old plot'
-    assert (old/'MINING.md').exists()
+    assert (old/'MINING.md').read_text()=='previous report'

@@ -71,7 +71,7 @@ Close DuckDB UI before starting. Mining reads the warehouse without changing it.
 
 Descriptive mining uses centered genre affinity, L2 normalization, PCA and EM soft clustering, with MiniBatch K-Means on the same features as a reference. Internal validation and seed/bootstrap stability include convergence checks. Zero-affinity users stay recorded as uninformative (`-1`), and EM is allowed to select one component.
 
-Read [mining results](reports/results/MINING.md) and [verification evidence](reports/results/mining-verification.json). Plots, predictions, model files, preprocessing and cluster assignments are saved in isolated run folders under `reports/mining/` and `data/processed/mining/`.
+Read the [latest mining run index](reports/results/mining.json) and [verification evidence](reports/results/mining-verification.json). Plots, comparison CSVs, predictions, model files, preprocessing and cluster assignments are saved in isolated run folders under `reports/mining/` and `data/processed/mining/`.
 
 ```sh
 docker compose exec project python run_pipeline.py smoke --with-mining # Isolated synthetic demo
