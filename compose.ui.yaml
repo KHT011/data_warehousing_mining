@@ -1,0 +1,9 @@
+services:
+  project:
+    build:
+      context: .
+      target: ui
+    image: movielens-project:ui
+    command: ["python", "-m", "streamlit", "run", "/app/src/control_panel/app.py", "--server.address=0.0.0.0", "--server.port=8501", "--server.headless=true", "--server.fileWatcherType=none", "--browser.gatherUsageStats=false"]
+    ports:
+      - "127.0.0.1:8501:8501"

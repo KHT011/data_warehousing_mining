@@ -1,4 +1,4 @@
-FROM python:3.11.11-slim-bookworm@sha256:081075da77b2b55c23c088251026fb69a7b2bf92471e491ff5fd75c192fd38e5
+FROM python:3.11.11-slim-bookworm@sha256:081075da77b2b55c23c088251026fb69a7b2bf92471e491ff5fd75c192fd38e5 AS base
 RUN apt-get update && apt-get install -y --no-install-recommends openjdk-17-jre-headless libgomp1 && rm -rf /var/lib/apt/lists/*
 ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64 PYTHONUNBUFFERED=1 PYTHONPATH=/app/src SPARK_LOCAL_IP=127.0.0.1 OMP_NUM_THREADS=2
 WORKDIR /app
@@ -21,3 +21,10 @@ COPY notebooks ./notebooks
 COPY airflow/dags ./airflow/dags
 ENTRYPOINT ["python", "-m", "utils.container_runtime"]
 CMD ["idle"]
+
+# Opt in through compose.ui.yaml; the default runtime skips this stage.
+FROM base AS ui
+COPY requirements-ui.txt ./
+RUN pip install --no-cache-dir -r requirements-ui.txt -c requirements.lock.txt && pip check
+
+FROM base AS runtime

@@ -33,6 +33,47 @@ The smoke run uses synthetic MovieLens and cached synthetic TMDB data. It needs 
 
 ## 2. Build the full warehouse
 
+### Optional browser control panel
+
+After preparing Docker and the dataset above, you can run the core commands
+from a local Streamlit page instead of typing each command:
+
+```sh
+docker compose -f compose.yaml -f compose.ui.yaml up -d --build project
+```
+
+Open [localhost:8501](http://localhost:8501). Choose **Smoke demo**, **Full build**,
+**Refresh**, **OLAP**, or **Mining**, then click **Run**. Smoke demo is the default
+and needs no dataset or token. Smoke/full builds can **Include mining**;
+OLAP/mining can **Use smoke warehouse** after a smoke build. Full builds and
+refreshes use the real dataset. Every action uses cached/offline TMDB data.
+
+The page shows the command, live console output (latest 2,000 lines), and success
+or failure. One panel action runs at a time across all browser tabs. You can
+refresh or close the tab and reconnect while the server stays running. Restarting
+or stopping the container ends active work and clears the panel's job history.
+The existing pipeline locks also prevent conflicting Airflow/CLI work; a conflict
+appears in the console as a failed command. Close DuckDB UI before running jobs.
+The panel does not start or stop DuckDB UI.
+
+To stop the panel:
+
+```sh
+docker compose -f compose.yaml -f compose.ui.yaml stop project
+```
+
+To return to the ordinary command-line container:
+
+```sh
+docker compose up -d --build project
+```
+
+The panel is optional and published only on localhost. Its separate image adds
+Streamlit; the normal image and Airflow do not require it. Existing command-line
+commands below still work in the panel container.
+
+### Command-line build
+
 ```sh
 docker compose exec project python run_pipeline.py
 ```
