@@ -54,15 +54,33 @@ def predict_bias(frame, model):
     return model['mean']+frame.user_key.map(model['users']).fillna(0).to_numpy()+frame.movie_key.map(model['movies']).fillna(0).to_numpy()
 
 
+def fit_bias_fast(train, regularization=10., iterations=10):
+    """Same estimator as fit_bias; vector sums keep full-history fitting bounded."""
+    user_keys,users=np.unique(train.user_key.to_numpy(),return_inverse=True)
+    movie_keys,movies=np.unique(train.movie_key.to_numpy(),return_inverse=True)
+    ratings=train.rating.to_numpy(dtype=float);mean=float(ratings.mean())
+    nu=np.bincount(users);nm=np.bincount(movies)
+    ub=np.zeros(len(user_keys));mb=np.zeros(len(movie_keys))
+    for _ in range(iterations):
+        ub=np.bincount(users,weights=ratings-mean-mb[movies])/(nu+regularization)
+        mb=np.bincount(movies,weights=ratings-mean-ub[users])/(nm+regularization)
+    return {'mean':mean,'users':dict(zip(user_keys,ub)),'movies':dict(zip(movie_keys,mb)),
+            'regularization':regularization,'iterations':iterations}
+
+
 def run(cfg):
     source=Path(cfg['paths']['processed'])/'regression'
     frame=pd.read_parquet(source/'features.parquet'); manifest=read_json(source/'manifest.json')
-    train=frame[frame.split=='train']; validation=frame[frame.split=='validation']; test=frame[frame.split=='test']
+    from etl.load import connect
+    validation=frame[frame.split=='validation']; test=frame[frame.split=='test']
+    with connect(cfg,read_only=True) as con:
+        train=con.execute('''SELECT user_key::INTEGER user_key,movie_key::INTEGER movie_key,rating::FLOAT rating
+            FROM FactRatings WHERE epoch(rating_timestamp) < ?''',[manifest['train_end']]).fetchdf()
     started=time.perf_counter()
     # Tune the small, explicit regularization budget on validation only.
     candidates=[]; budget=[]
     for penalty in [5.,10.,25.]:
-        model=fit_bias(train,penalty)
+        model=fit_bias_fast(train,penalty)
         score=metrics(validation.rating,predict_bias(validation,model))
         candidates.append((score['rmse'],model)); budget.append({'regularization':penalty,'validation':score})
     model=min(candidates,key=lambda r:r[0])[1]
@@ -71,6 +89,8 @@ def run(cfg):
     warm=test.user_key.isin(train.user_key)&test.movie_key.isin(train.movie_key)
     result={'created_at':utcnow(),'synthetic':cfg['synthetic'],'manifest':manifest,'training_seconds':time.perf_counter()-started,'regularization_budget':[5,10,25],'selected_regularization':model['regularization'],'global_mean':metrics(test.rating,mean),'bias_unclipped':metrics(test.rating,bias),'bias_clipped':metrics(test.rating,np.clip(bias,.5,5)),'warm_start':metrics(test.loc[warm,'rating'],bias[warm]),'cold_start':metrics(test.loc[~warm,'rating'],bias[~warm])}
     result.update(movie_mean=metrics(test.rating,movie),validation_budget=budget)
+    result.update(training_history_events=len(train),fit_sample_events=manifest['splits']['train']['rows'],
+                  comparison_limit='Bias fits all historical labels; XGBoost fits sampled examples enriched with full historical statistics.')
     dest=Path(cfg['paths']['reports'])/'results';dest.mkdir(parents=True,exist_ok=True)
     atomic_json(dest/'baselines.json',result)
     frame=test[['rating_event_id','user_key','movie_key','rating']].copy();frame['mean_prediction']=mean;frame['movie_prediction']=movie;frame['bias_prediction']=bias

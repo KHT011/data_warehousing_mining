@@ -67,7 +67,9 @@ The five tasks are **extract → transform → load → validate → olap**.
 docker compose exec project python run_pipeline.py mine
 ```
 
-Close DuckDB UI before starting. Mining reads the warehouse without changing it. Regression uses a deterministic sample of up to one million events, split by time, and compares XGBoost with global mean, movie mean and regularized user/movie bias. Clustering uses every rating-active user, standardization, PCA and MiniBatch K-Means. The command also measures 100k/500k/1M regression scaling and replicates full-data average baselines.
+Close DuckDB UI before starting. Mining reads the warehouse without changing it. XGBoost uses up to one million sampled examples enriched with full, past-only warehouse histories. Two expanding temporal validation folds select depth and early stopping; global/movie averages and regularized user/movie bias are references. Overall, known-user/movie and cold-start errors are reported separately.
+
+Descriptive mining uses centered genre affinity, L2 normalization, PCA and EM soft clustering, with MiniBatch K-Means on the same features as a reference. Internal validation and seed/bootstrap stability include convergence checks. Zero-affinity users stay recorded as uninformative (`-1`), and EM is allowed to select one component.
 
 Read [mining results](reports/results/MINING.md) and [verification evidence](reports/results/mining-verification.json). Plots, predictions, model files, preprocessing and cluster assignments are saved in isolated run folders under `reports/mining/` and `data/processed/mining/`.
 

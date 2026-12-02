@@ -1,38 +1,38 @@
 {
-  "run_id": "20261201T112945492307+0000-9da265",
-  "created_at": "2026-12-01T11:29:45.492394+00:00",
+  "run_id": "20261202T064948223751+0000-c48661",
+  "created_at": "2026-12-02T06:49:48.223834+00:00",
   "synthetic": false,
   "status": "success",
-  "output": "reports/mining/20261201T112945492307+0000-9da265",
-  "processed": "data/processed/mining/20261201T112945492307+0000-9da265",
+  "output": "reports/mining/20261202T064948223751+0000-c48661",
+  "processed": "data/processed/mining/20261202T064948223751+0000-c48661",
   "steps": {
     "features": {
       "status": "success",
-      "seconds": 38.71351900400009
+      "seconds": 128.55071388499982
     },
     "baselines": {
       "status": "success",
-      "seconds": 8.531977077999954
+      "seconds": 27.435432755999955
     },
     "full_baselines": {
       "status": "success",
-      "seconds": 20.10050104800007
+      "seconds": 19.93677657199987
     },
     "regression": {
       "status": "success",
-      "seconds": 34.976915843999905
+      "seconds": 58.485841806999815
     },
     "clustering": {
       "status": "success",
-      "seconds": 17.82056498399993
+      "seconds": 37.428067940000346
     },
     "scaling": {
       "status": "success",
-      "seconds": 73.20041620300003
+      "seconds": 17.03006522900023
     },
     "report": {
       "status": "success",
-      "seconds": 2.2272731969999313
+      "seconds": 3.117532743999618
     }
   },
   "configuration": {
@@ -45,10 +45,10 @@
       "raw_tmdb": "data/raw/tmdb/snapshots",
       "staging": "data/staging",
       "warehouse": "warehouse/movielens.duckdb",
-      "reports": "reports/mining/20261201T112945492307+0000-9da265",
+      "reports": "reports/mining/20261202T064948223751+0000-c48661",
       "state": "data/raw/tmdb/state",
-      "processed": "data/processed/mining/20261201T112945492307+0000-9da265",
-      "models": "data/processed/mining/20261201T112945492307+0000-9da265/models"
+      "processed": "data/processed/mining/20261202T064948223751+0000-c48661",
+      "models": "data/processed/mining/20261202T064948223751+0000-c48661/models"
     },
     "spark": {
       "master": "local[2]",
@@ -57,7 +57,7 @@
     },
     "warehouse": {
       "threads": 2,
-      "memory_limit": "6GB"
+      "memory_limit": "4GB"
     },
     "tmdb": {
       "base_url": "https://api.themoviedb.org/3",
@@ -86,6 +86,70 @@
     },
     "synthetic": false
   },
+  "protocol": {
+    "version": 2,
+    "inference": "exploratory revision; previous test results were examined",
+    "history": "all eligible warehouse ratings, strictly earlier timestamps; heldout cutoff frozen",
+    "smoothing": 20,
+    "temporal_fractions": [
+      0.55,
+      0.7,
+      0.85
+    ],
+    "xgboost": {
+      "depths": [
+        3,
+        6
+      ],
+      "max_trees": 600,
+      "early_stopping": 30,
+      "learning_rate": 0.05,
+      "min_child_weight": 20,
+      "reg_lambda": 10,
+      "subsample": 0.8,
+      "colsample_bytree": 0.8
+    },
+    "bias_penalties": [
+      5,
+      10,
+      25
+    ],
+    "bootstrap_error_repetitions": 200,
+    "clustering": {
+      "affinity_shrinkage": 5,
+      "normalization": "L2",
+      "PCA_variance": 0.95,
+      "EM_components": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8
+      ],
+      "KMeans_clusters": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        8
+      ],
+      "fit_users_max": 20000,
+      "assessment_users_max": 5000,
+      "EM_initializations": 2,
+      "EM_iterations": 200,
+      "EM_reg_covar": 0.0001,
+      "bootstrap_refits": 5,
+      "seeds": [
+        42,
+        43
+      ]
+    },
+    "numeric_threads": 2,
+    "selection": "pooled temporal validation MSE for XGBoost; converged BIC for EM"
+  },
   "environment": {
     "python": "3.11.11",
     "platform": "Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.36",
@@ -100,18 +164,19 @@
     }
   },
   "code_sha256": {
-    "baselines.py": "06419f4881af1bba0bd6543e7a0073847fef276f74625679e5c4f16da9dc8cc6",
-    "clustering.py": "6b8b53c8e89487aadb444478c69eb9c37ed860a09a5de447177a51fcb06d4235",
-    "features.py": "ea31031451b52fffa4c669d4c69b25660603ba61e7c6579b09d47f9bde38a302",
-    "report.py": "707d2bc6266c46b46bb786c76c20936f0d0d06b66f31708e3d4ce8c948ee79f1",
-    "pipeline.py": "77ecb081e5849443bc273cae78a0fce863c2db5aa1af4130fe70ca6bc6d40fe3",
-    "scaling.py": "af89ee6b6951b25664104e34550f2657e7808bf086a28989bc8c8148241024d2",
-    "regression.py": "73c067086b11777908b669a271c2cd67b7596f9fc007860bc9bffe507d531578",
+    "baselines.py": "9082458e018eaebf3ddea6df5f4da568e0ed381b7a7e696924b58f05cad526bc",
+    "clustering.py": "bc34e59c94d6bd2b217f9597cc80e3b044ccbcd2e7fcbf4dd926ba09143ae647",
+    "features.py": "a159fecfff42a74d2494f01fe4005ac8d0f60aae3256296ea0d55de87f1db275",
+    "report.py": "fa8082042af35580631b508e618c8777181b456741e5b27a09edd58837158178",
+    "pipeline.py": "a2c3084524602af6a8399567bb413f402f6d6429e661b9785ba1e215e1c6cc7e",
+    "scaling.py": "8885d792d09abb0074c2675e208176a2087a69bd14cdd35c32c718cdf5f2710c",
+    "regression.py": "c5404a9fae0ad1d9fbaf7b2b050748e4da6ce02d9d95673c4ace9fc578309172",
     "__init__.py": "dd1ea16fc88aa3a6bf45dfaf960c29e977f78a81dd4d461f769fa3b62dbd4c8f",
     "evaluation.py": "07b21d7a900f7eb0afdfb8b67c231efb2a09ed40fde86f52e341f39b62dabe2b"
   },
   "warehouse_sha256_before": "1b20f22cb0c05b57827ee5e86892467cabed52027c262aeeb579177b742b443c",
   "warehouse_sha256_after": "1b20f22cb0c05b57827ee5e86892467cabed52027c262aeeb579177b742b443c",
-  "finished_at": "2026-12-01T11:34:04.670132+00:00",
-  "seconds": 259.16728592699997
+  "finished_at": "2026-12-02T06:55:45.436777+00:00",
+  "seconds": 357.20147374399994,
+  "previous_evidence_archive": "reports/history/mining-before-20261202T064948223751+0000-c48661"
 }

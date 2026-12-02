@@ -1,3 +1,4 @@
+"""XGBoost with expanding-window validation and full-history reference models."""
 import pickle
 import time
 from pathlib import Path
@@ -5,37 +6,75 @@ import numpy as np
 import pandas as pd
 from sklearn.impute import SimpleImputer
 from xgboost import XGBRegressor
-from utils.common import read_json, atomic_json, utcnow
-from mining.baselines import fit_bias,predict_bias
+from utils.common import read_json,atomic_json,utcnow
 from mining.evaluation import metrics,paired_user_bootstrap
 
 
 def run(cfg):
     source=Path(cfg['paths']['processed'])/'regression'
-    frame=pd.read_parquet(source/'features.parquet');manifest=read_json(source/'manifest.json')
-    train=frame[frame.split=='train'];val=frame[frame.split=='validation'];test=frame[frame.split=='test'];features=manifest['features']
-    imputer=SimpleImputer(strategy='median',add_indicator=True,keep_empty_features=True)
-    x=imputer.fit_transform(train[features]);v=imputer.transform(val[features]);xt=imputer.transform(test[features])
-    candidates=[];t=time.perf_counter();budget=[]
-    for depth in [4,6]:
-        model=XGBRegressor(n_estimators=150,max_depth=depth,learning_rate=.05,subsample=.8,colsample_bytree=.8,objective='reg:squarederror',tree_method='hist',n_jobs=2,random_state=cfg['project']['seed'])
-        ts=time.perf_counter();model.fit(x,train.rating,eval_set=[(x,train.rating),(v,val.rating)],verbose=False);score=metrics(val.rating,model.predict(v))
-        candidates.append((score['rmse'],model));budget.append({'max_depth':depth,'validation':score,'seconds':time.perf_counter()-ts})
-    model=min(candidates,key=lambda r:r[0])[1];pred=model.predict(xt)
-    baseline_record=read_json(Path(cfg['paths']['reports'])/'results'/'baselines.json',{})
-    bias=fit_bias(train,baseline_record.get('selected_regularization',10.));bp=predict_bias(test,bias)
-    warm=test.user_key.isin(train.user_key)&test.movie_key.isin(train.movie_key)
-    parameters=model.get_params()
-    # The estimator's default missing-value sentinel is NaN, which is not JSON.
-    parameters.pop('missing',None)
-    result={'created_at':utcnow(),'synthetic':cfg['synthetic'],'sample_rows':len(frame),'train_rows':len(train),'test_rows':len(test),'training_seconds':time.perf_counter()-t,'budget':budget,'selected_parameters':parameters,'missing_value_policy':'XGBoost default NaN sentinel; omitted from JSON parameters','features':features,'test_unclipped':metrics(test.rating,pred),'test_clipped':metrics(test.rating,np.clip(pred,.5,5)),'warm_start':metrics(test.loc[warm,'rating'],pred[warm]),'cold_start':metrics(test.loc[~warm,'rating'],pred[~warm]),'uncertainty':paired_user_bootstrap(test,bp,pred,cfg['project']['seed'])}
-    result['learning_curves']=model.evals_result()
-    result['uncertainty']['comparison']='unclipped regularized bias minus unclipped XGBoost; negative favors bias'
-    models=Path(cfg['paths']['models']);models.mkdir(parents=True,exist_ok=True)
-    model.save_model(models/'xgboost.json')
-    with (models/'imputer.pkl').open('wb') as f:pickle.dump(imputer,f)
-    out=Path(cfg['paths']['reports'])/'results';out.mkdir(parents=True,exist_ok=True)
+    manifest=read_json(source/'manifest.json');features=manifest['features']
+    budgets=[];finalists={};started=time.perf_counter()
+    for fold in manifest['folds']:
+        frame=pd.read_parquet(source/fold['file'])
+        training=frame.timestamp<fold['train_end']
+        validating=(frame.timestamp>=fold['train_end'])&(frame.timestamp<fold['validation_end'])
+        train=frame.loc[training];val=frame.loc[validating]
+        imputer=SimpleImputer(strategy='median',add_indicator=True,keep_empty_features=True)
+        x=imputer.fit_transform(train[features]);v=imputer.transform(val[features])
+        for depth in [3,6]:
+            t=time.perf_counter()
+            model=XGBRegressor(n_estimators=600,max_depth=depth,learning_rate=.05,
+                min_child_weight=20,reg_lambda=10,subsample=.8,colsample_bytree=.8,
+                objective='reg:squarederror',tree_method='hist',n_jobs=2,
+                random_state=cfg['project']['seed'],early_stopping_rounds=30)
+            model.fit(x,train.rating,eval_set=[(x,train.rating),(v,val.rating)],verbose=False)
+            score=metrics(val.rating,model.predict(v))
+            row={'fold':fold['name'],'max_depth':depth,'validation':score,
+                 'best_trees':int(model.best_iteration+1),'seconds':time.perf_counter()-t,
+                 'train_end':fold['train_end'],'validation_end':fold['validation_end']}
+            budgets.append(row);print('Validation candidate',row,flush=True)
+            if fold['name']=='fold-2':finalists[depth]=(model,imputer)
+        del x,v,train,val,frame
+    pooled={depth:sum(r['validation']['rmse']**2*r['validation']['n'] for r in budgets if r['max_depth']==depth)/
+            sum(r['validation']['n'] for r in budgets if r['max_depth']==depth) for depth in [3,6]}
+    depth=min(pooled,key=pooled.get);model,imputer=finalists[depth]
+    frame=pd.read_parquet(source/'features.parquet');test=frame[frame.split=='test']
+    pred=model.predict(imputer.transform(test[features]));clipped=np.clip(pred,.5,5)
+    out=Path(cfg['paths']['reports'])/'results'
+    baseline=pd.read_csv(out/'predictions-baselines.csv',dtype={'rating_event_id':str})
+    if baseline.rating_event_id.tolist()!=test.rating_event_id.tolist():
+        raise ValueError('Baseline and XGBoost test cohorts differ')
+    baseline_record=read_json(out/'baselines.json')
+    with (Path(cfg['paths']['models'])/'bias.pkl').open('rb') as handle:bias=pickle.load(handle)
+    warm=test.user_key.isin(bias['users'])&test.movie_key.isin(bias['movies'])
+    predictions={'global_mean':baseline.mean_prediction.to_numpy(),
+                 'movie_mean':baseline.movie_prediction.to_numpy(),
+                 'bias':np.clip(baseline.bias_prediction.to_numpy(),.5,5),'xgboost':clipped}
+    comparisons={name:{'overall':metrics(test.rating,p),'warm':metrics(test.loc[warm,'rating'],p[warm]),
+                      'cold':metrics(test.loc[~warm,'rating'],p[~warm])} for name,p in predictions.items()}
+    parameters=model.get_params();parameters.pop('missing',None)
+    result={'created_at':utcnow(),'synthetic':cfg['synthetic'],'protocol_version':2,
+        'inference_status':'exploratory revision: prior test scores were examined',
+        'sample_rows':len(frame),'train_rows':manifest['splits']['train']['rows'],'test_rows':len(test),
+        'training_seconds':time.perf_counter()-started,'budget':budgets,
+        'pooled_validation_mse':pooled,'selection_policy':'minimum pooled validation MSE; retain second-fold model',
+        'selected_parameters':parameters,'best_trees':int(model.best_iteration+1),'features':features,
+        'test_unclipped':metrics(test.rating,pred),'test_clipped':metrics(test.rating,clipped),
+        'warm_start':metrics(test.loc[warm,'rating'],clipped[warm]),
+        'cold_start':metrics(test.loc[~warm,'rating'],clipped[~warm]),'comparisons':comparisons,
+        'uncertainty':{name:paired_user_bootstrap(test,reference,clipped,cfg['project']['seed'])
+                       for name,reference in predictions.items() if name!='xgboost'},
+        'uncertainty_direction':'clipped MSE(reference)-MSE(XGBoost); positive favors XGBoost',
+        'uncertainty_by_cohort':{cohort:{name:paired_user_bootstrap(test.loc[mask],reference[mask],clipped[mask],cfg['project']['seed'])
+            for name,reference in predictions.items() if name!='xgboost'} if mask.any() else None
+            for cohort,mask in [('warm',warm),('cold',~warm)]},
+        'learning_curves':model.evals_result(),'training_history_events':baseline_record['training_history_events'],
+        'comparison_limit':baseline_record['comparison_limit']}
+    models=Path(cfg['paths']['models']);model.save_model(models/'xgboost.json')
+    with (models/'imputer.pkl').open('wb') as handle:pickle.dump(imputer,handle)
     atomic_json(out/'regression.json',result)
-    predframe=test[['rating_event_id','user_key','rating']].copy();predframe['prediction']=pred;predframe.to_csv(out/'predictions-xgboost.csv',index=False)
+    saved=test[['rating_event_id','user_key','movie_key','rating']].copy()
+    saved['prediction']=pred;saved['clipped_prediction']=clipped
+    saved.to_csv(out/'predictions-xgboost.csv',index=False)
     pd.DataFrame({'feature':imputer.get_feature_names_out(features),'importance':model.feature_importances_}).sort_values('importance',ascending=False).to_csv(out/'feature_importance.csv',index=False)
     return result

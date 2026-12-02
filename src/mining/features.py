@@ -6,6 +6,42 @@ import pandas as pd
 from utils.common import atomic_json, utcnow
 
 
+def history_features(cfg, frame, cutoff):
+    """Full warehouse history: timestamp peers and heldout labels never contribute."""
+    from etl.load import connect
+    out=frame.copy()
+    training=out.timestamp<cutoff
+    with connect(cfg,read_only=True) as con:
+        con.register('selected',out[['rating_event_id','timestamp']])
+        con.execute('''CREATE TEMP TABLE history AS SELECT rating_event_id,user_key,movie_key,rating,
+            epoch(rating_timestamp)::BIGINT AS timestamp FROM FactRatings WHERE epoch(rating_timestamp) < ?''',[cutoff])
+        count,mean=con.execute('SELECT count(*),avg(rating) FROM history').fetchone()
+        if not count:raise ValueError('Empty historical training period')
+        clock=con.execute('''WITH clock AS (SELECT timestamp,sum(rating) total,count(*) n FROM history GROUP BY timestamp),
+            prior AS (SELECT timestamp,sum(total) OVER w/nullif(sum(n) OVER w,0) mean FROM clock
+            WINDOW w AS (ORDER BY timestamp ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING))
+            SELECT rating_event_id,mean FROM selected JOIN prior USING(timestamp)''').fetchdf().set_index('rating_event_id')
+        fallback=pd.Series(mean,index=out.index,dtype=float)
+        fallback.loc[training]=out.loc[training,'rating_event_id'].map(clock['mean']).fillna(3.).to_numpy()
+        out['historical_global_mean']=fallback
+        for key,prefix in [('user_key','user'),('movie_key','movie')]:
+            aggregates=con.execute(f'SELECT {key},sum(rating) total,count(*) n FROM history GROUP BY {key}').fetchdf().set_index(key)
+            earlier=con.execute(f'''WITH earlier AS (SELECT rating_event_id,count(*) OVER w n,sum(rating) OVER w total
+                FROM history WINDOW w AS (PARTITION BY {key} ORDER BY timestamp RANGE BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING))
+                SELECT e.* FROM earlier e JOIN selected s USING(rating_event_id)''').fetchdf().set_index('rating_event_id')
+            if not out.loc[training,'rating_event_id'].isin(earlier.index).all():
+                raise ValueError('Selected training event missing from warehouse history')
+            counts=out[key].map(aggregates.n).fillna(0).astype(float)
+            sums=out[key].map(aggregates.total).fillna(0)
+            counts.loc[training]=out.loc[training,'rating_event_id'].map(earlier.n).to_numpy()
+            sums.loc[training]=out.loc[training,'rating_event_id'].map(earlier.total).fillna(0).to_numpy()
+            out[prefix+'_count']=counts
+            out[prefix+'_mean']=(sums/counts.replace(0,np.nan)).fillna(fallback)
+            out[prefix+'_smoothed']=(sums+20*fallback)/(counts+20)
+            out[prefix+'_log_count']=np.log1p(counts)
+    return out,count
+
+
 def build_features(df, train_fraction=.70, validation_fraction=.15):
     df=df.sort_values(['timestamp','rating_event_id']).reset_index(drop=True).copy()
     if len(df)<10:
@@ -66,7 +102,26 @@ def prepare(cfg, limit=None):
     frame,manifest=build_features(frame,cfg['mining']['train_fraction'],cfg['mining']['validation_fraction'])
     manifest.update(created_at=utcnow(),synthetic=cfg['synthetic'],seed=seed,source_ratings=total,sample_rows=len(frame),sample_policy='lowest deterministic DuckDB hash(event_id || seed), before split',source_run_ids=[r[0] for r in runs],code_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest())
     dest=Path(cfg['paths']['processed'])/'regression';dest.mkdir(parents=True,exist_ok=True)
-    frame.to_parquet(dest/'features.parquet',index=False)
+    inner_end=int(frame.iloc[int(len(frame)*.55)].timestamp)
+    folds=[]
+    for number,cutoff,end in [(1,inner_end,manifest['train_end']),(2,manifest['train_end'],manifest['validation_end'])]:
+        if not (frame.timestamp<cutoff).any() or not ((frame.timestamp>=cutoff)&(frame.timestamp<end)).any():
+            raise ValueError('Timestamp ties leave an empty temporal validation fold')
+        print(f'Preparing full-history fold {number}',flush=True)
+        enriched,n=history_features(cfg,frame,cutoff)
+        filename='fold-1.parquet' if number==1 else 'features.parquet'
+        enriched.to_parquet(dest/filename,index=False)
+        if number==2:
+            manifest['sample_train_mean']=manifest['train_global_mean']
+            manifest['train_global_mean']=float(enriched.loc[enriched.split=='test','historical_global_mean'].iloc[0])
+        folds.append({'name':f'fold-{number}','train_end':cutoff,'validation_end':end,'file':filename,
+                      'history_events':n,'train_rows':int((frame.timestamp<cutoff).sum()),
+                      'validation_rows':int(((frame.timestamp>=cutoff)&(frame.timestamp<end)).sum())})
+        del enriched
+    manifest['features']+=['historical_global_mean','user_smoothed','movie_smoothed','user_log_count','movie_log_count']
+    manifest.update(protocol_version=2,folds=folds,training_aggregate_policy='All warehouse events strictly earlier than each training timestamp',
+                    heldout_policy='All warehouse training history frozen at the fold cutoff',
+                    inference_status='exploratory revision; prior test results were examined')
     atomic_json(dest/'manifest.json',manifest)
     atomic_json(Path(cfg['paths']['reports'])/'results'/'feature_manifest.json',manifest)
     return manifest
