@@ -26,12 +26,48 @@ Docker automatically extracts the six CSVs from `ml-20m.zip` into `data/raw/` at
 ```sh
 docker compose build
 docker compose up -d
-docker compose exec project python run_pipeline.py smoke
 ```
 
+Open [localhost:8501](http://localhost:8501) and run **Smoke demo** to check the setup.
 The smoke run uses synthetic MovieLens and cached synthetic TMDB data. It needs no API token and does not change the full warehouse. Dependencies are installed inside Docker; the initial build needs internet access.
 
 ## 2. Build the full warehouse
+
+### Browser control panel
+
+The control panel starts with the project through `docker compose up -d`.
+
+Open [localhost:8501](http://localhost:8501). Choose **Smoke demo**, **Full build**,
+**Refresh**, **OLAP**, or **Mining**, then click **Run**. Smoke demo is the default
+and needs no dataset or token. Smoke/full builds can **Include mining**;
+OLAP/mining can **Use smoke warehouse** after a smoke build. Full builds and
+refreshes use the real dataset. Every action uses cached/offline TMDB data.
+
+The page shows the command, live console output (latest 2,000 lines), and success
+or failure. One panel action runs at a time across all browser tabs. You can
+refresh or close the tab and reconnect while the server stays running. Restarting
+or stopping the container ends active work and clears the panel's job history.
+The existing pipeline locks also prevent conflicting Airflow/CLI work; a conflict
+appears in the console as a failed command. Close DuckDB UI before running jobs.
+The panel does not start or stop DuckDB UI.
+
+To stop the panel:
+
+```sh
+docker compose stop project
+```
+
+To start it again:
+
+```sh
+docker compose start project
+```
+
+The panel is published only on localhost. Streamlit is included in the main
+requirements and project image. Existing command-line commands below still work
+in the same container.
+
+### Command-line build
 
 ```sh
 docker compose exec project python run_pipeline.py
@@ -71,7 +107,7 @@ Close DuckDB UI before starting. Mining reads the warehouse without changing it.
 
 Descriptive mining uses centered genre affinity, L2 normalization, PCA and EM soft clustering, with MiniBatch K-Means on the same features as a reference. Internal validation and seed/bootstrap stability include convergence checks. Zero-affinity users stay recorded as uninformative (`-1`), and EM is allowed to select one component.
 
-Read the [latest mining run index](reports/results/mining.json) and [verification evidence](reports/results/mining-verification.json). Plots, comparison CSVs, predictions, model files, preprocessing and cluster assignments are saved in isolated run folders under `reports/mining/` and `data/processed/mining/`.
+Read [mining results](reports/results/MINING.md) and [verification evidence](reports/results/mining-verification.json). Plots, predictions, model files, preprocessing and cluster assignments are saved in isolated run folders under `reports/mining/` and `data/processed/mining/`.
 
 ```sh
 docker compose exec project python run_pipeline.py smoke --with-mining # Isolated synthetic demo
